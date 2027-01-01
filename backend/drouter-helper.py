@@ -5956,14 +5956,26 @@ WantedBy=timers.target
         return False
 
 
+def _ddns_effective_cfg(cfg):
+    """合并顶层键与面板保存在 fields 里的服务商凭据（不修改原 cfg）。"""
+    eff = dict(cfg or {})
+    fields = eff.get('fields')
+    if isinstance(fields, dict):
+        for k, v in fields.items():
+            if v not in (None, '') and eff.get(k) in (None, ''):
+                eff[k] = v
+    return eff
+
+
 def _ddns_push(cfg, rtype, ip):
     """把一条记录真正下发出去。返回 _ddns_ok / _ddns_no 字典。"""
-    prov = cfg.get('provider') or 'custom'
+    eff = _ddns_effective_cfg(cfg)
+    prov = eff.get('provider') or 'custom'
     fn = DDNS_PUTTERS.get(prov)
     if not fn:
         return _ddns_no('未知的 DDNS 服务商：%s' % prov)
     try:
-        r = fn(cfg, rtype, ip)
+        r = fn(eff, rtype, ip)
     except Exception as e:
         # 下发异常绝不能把整个动作打断成 500 ——
         # 页面上要看到「哪个服务商、哪条记录、报了什么」，
